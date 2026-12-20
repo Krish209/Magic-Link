@@ -13,8 +13,15 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Vanishing — Private Messages",
-  description: "Create a private message link that expires automatically.",
+  title: "VanishNote — Say it. Send it. Gone.",
+  description:
+    "Create an encrypted temporary message link with a lifetime of 1 hour to 7 days.",
+  applicationName: "VanishNote",
+  icons: {
+    icon: "/logo.svg?v=20261221",
+    shortcut: "/logo.svg?v=20261221",
+    apple: "/logo.svg?v=20261221",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

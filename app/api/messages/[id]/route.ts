@@ -1,7 +1,8 @@
 interface StoredMessage {
-  message: string;
+  encryptedMessage: string;
   createdAt: number;
   openedAt: number | null;
+  lifetimeSeconds: number;
 }
 
 const memoryMessages =
@@ -87,7 +88,10 @@ export async function GET(
       );
     }
 
-    if (now - record.createdAt >= 60 * 60 * 1000) {
+    if (
+      now - record.createdAt >=
+      (record.lifetimeSeconds || 3600) * 1000
+    ) {
       await redisDelete(key);
       memoryMessages.delete(id);
       return Response.json(
@@ -103,7 +107,7 @@ export async function GET(
     }
 
     const expiresAt = Math.min(
-      record.createdAt + 60 * 60 * 1000,
+      record.createdAt + (record.lifetimeSeconds || 3600) * 1000,
       record.openedAt + 60 * 1000,
     );
 
@@ -116,7 +120,10 @@ export async function GET(
       );
     }
 
-    return Response.json({ message: record.message, expiresAt });
+    return Response.json({
+      encryptedMessage: record.encryptedMessage,
+      expiresAt,
+    });
   } catch (error) {
     console.error("Could not read message", error);
     return Response.json(

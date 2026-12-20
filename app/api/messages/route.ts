@@ -1,7 +1,8 @@
 interface StoredMessage {
-  message: string;
+  encryptedMessage: string;
   createdAt: number;
   openedAt: number | null;
+  lifetimeSeconds: number;
 }
 
 const memoryMessages =
@@ -31,7 +32,11 @@ function redisConfig() {
   return url && token ? { url: url.replace(/\/$/, ""), token } : null;
 }
 
-async function redisSet(key: string, value: StoredMessage) {
+async function redisSet(
+  key: string,
+  value: StoredMessage,
+  ttlSeconds: number,
+) {
   const config = redisConfig();
   if (!config) return false;
 
@@ -41,7 +46,13 @@ async function redisSet(key: string, value: StoredMessage) {
       Authorization: `Bearer ${config.token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(["SET", key, JSON.stringify(value), "EX", 3600]),
+    body: JSON.stringify([
+      "SET",
+      key,
+      JSON.stringify(value),
+      "EX",
+      ttlSeconds,
+    ]),
     cache: "no-store",
   });
   if (!response.ok) throw new Error("Redis write failed");
@@ -50,26 +61,45 @@ async function redisSet(key: string, value: StoredMessage) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { message?: unknown };
+    const body = (await request.json()) as {
+      encryptedMessage?: unknown;
+      lifetimeSeconds?: unknown;
+    };
     if (
-      typeof body.message !== "string" ||
-      !body.message.trim() ||
-      body.message.length > 10000
+      typeof body.encryptedMessage !== "string" ||
+      !body.encryptedMessage ||
+      body.encryptedMessage.length > 30000
     ) {
       return Response.json(
-        { error: "Enter a message between 1 and 10,000 characters." },
+        { error: "The encrypted message is missing or invalid." },
+        { status: 400 },
+      );
+    }
+
+    const allowedLifetimeSeconds = [3600, 7200, 43200, 86400, 259200, 604800];
+    if (
+      typeof body.lifetimeSeconds !== "number" ||
+      !allowedLifetimeSeconds.includes(body.lifetimeSeconds)
+    ) {
+      return Response.json(
+        { error: "Choose a valid link lifetime." },
         { status: 400 },
       );
     }
 
     const id = crypto.randomUUID();
     const record: StoredMessage = {
-      message: body.message,
+      encryptedMessage: body.encryptedMessage,
       createdAt: Date.now(),
       openedAt: null,
+      lifetimeSeconds: body.lifetimeSeconds,
     };
 
-    const saved = await redisSet(`message:${id}`, record);
+    const saved = await redisSet(
+      `message:${id}`,
+      record,
+      body.lifetimeSeconds,
+    );
     if (!saved) {
       memoryMessages.set(id, record);
     }

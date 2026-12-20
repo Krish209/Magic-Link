@@ -1,7 +1,8 @@
 # Vanishing Messages
 
-A Next.js private-message app. Each link expires one hour after creation or
-one minute after it is first opened, whichever happens first.
+A Next.js private-message app. Messages are encrypted in the browser before
+they are sent to storage. Each link expires after the selected lifetime or one
+minute after it is first opened, whichever happens first.
 
 ## Vercel deployment
 
